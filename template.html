@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Agent Toolbox</title>
+<style>
+:root{
+  --bg:#fff;--side:#ececee;--ink:#1d1d1f;--dim:#626267;--faint:#c7c7cc;--line:#e2e2e5;
+  --hover:rgba(0,0,0,.045);--zebra:rgba(0,0,0,.022);--field:rgba(0,0,0,.06);
+  --btn:#fff;--btnline:rgba(0,0,0,.2);--btnact:#ececee;--sidesel:rgba(0,0,0,.09);--selbg:#dcdce1;
+  --accent:#0a63d1;--on-accent:#fff;--mark:#48484d;--warn:#a14f00;--warn-on:#ffd08a;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#1e1e20;--side:#29292c;--ink:#ececf0;--dim:#a3a3a9;--faint:#4a4a4f;--line:#38383c;
+  --hover:rgba(255,255,255,.06);--zebra:rgba(255,255,255,.025);--field:rgba(255,255,255,.09);
+  --btn:#4a4a4e;--btnline:rgba(255,255,255,.08);--btnact:#5a5a5f;--sidesel:rgba(255,255,255,.12);--selbg:#3a3a3e;
+  --accent:#0a6be0;--mark:#c9c9ce;--warn:#f2a54a;
+}}
+/* the accent color chosen in System Settings, when WebKit provides it */
+@supports(color:-apple-system-control-accent){:root{--accent:-apple-system-control-accent}}
+/* selection background: the accent brought down to a lightness where white text stays readable (yellow or graphite accent included) */
+:root{--fill:color-mix(in srgb,var(--accent) 60%,#000);accent-color:var(--accent);caret-color:var(--accent)}
+@supports(color:oklch(from red l c h)){:root{--fill:oklch(from var(--accent) min(l,.5) c h)}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.4 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;cursor:default}
+::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:1px}
+button{font:inherit;color:inherit;cursor:default}
+code{font:11.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+.dim{color:var(--dim)}
+
+.app{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;height:100vh}
+body.ov .app{grid-template-columns:200px minmax(0,1fr)}
+body.ov #detail{display:none}
+
+/* sidebar */
+#side{background:var(--side);border-right:1px solid var(--line);overflow:auto;padding:10px 8px;display:flex;flex-direction:column;gap:1px}
+#side h2{font-size:11px;font-weight:600;color:var(--dim);margin:14px 8px 4px}
+.si{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:4px 8px;font-size:13px}
+.si:hover{background:var(--hover)}
+.si[aria-current=true]{background:var(--sidesel);font-weight:500}
+.si span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si .c{color:var(--dim);font-variant-numeric:tabular-nums}
+.si.zero{color:var(--dim)}
+#scan{margin:auto 8px 0;padding-top:14px;font-size:11px;color:var(--dim)}
+
+/* main area */
+#main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.bar h1{font-size:15px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#count{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.search{position:relative;margin-left:auto;flex:0 1 240px;min-width:140px}
+.search svg{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--dim)}
+#q{appearance:none;-webkit-appearance:none;width:100%;font:inherit;color:inherit;background:var(--field);border:0;border-radius:7px;padding:5px 8px 5px 26px}
+#q::placeholder{color:var(--dim)}
+#body{flex:1;overflow:auto;min-height:0}
+body.busy #main{opacity:.55;transition:opacity .2s}
+
+/* overview */
+.ov-wrap{max-width:780px;padding:20px 24px 40px}
+.ov-wrap h2{font-size:13px;font-weight:600;margin:22px 0 8px}
+.ov-wrap h2:first-child{margin-top:4px}
+.wide{overflow-x:auto}
+.matrix{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.matrix th,.matrix td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.matrix thead th{font-size:12px;font-weight:500;color:var(--dim)}
+.matrix th[scope=row],.matrix thead th:first-child{text-align:left}
+.matrix tr>:last-child{font-weight:600}
+.lnk{background:none;border:0;padding:0;font:inherit;color:inherit;text-underline-offset:2px}
+.lnk:hover{text-decoration:underline}
+.tri{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 10px}
+.tr:hover:not(:disabled){background:var(--hover)}
+.tr b{font-weight:600}
+.tr small{grid-column:1;font-size:12px;color:var(--dim)}
+.tr .n{grid-row:1/3;grid-column:2;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.tr:disabled{color:var(--dim)}
+.note{font-size:12px;color:var(--dim);margin-top:18px;max-width:65ch}
+
+/* list */
+.lhead,.row{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:10px;align-items:center;padding:0 16px}
+.lhead{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line);height:28px;font-size:12px;color:var(--dim)}
+.sort{background:none;border:0;padding:0;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:4px;justify-self:start}
+.sort[aria-pressed=true]{color:var(--ink);font-weight:500}
+.sort svg{visibility:hidden}.sort[aria-pressed=true] svg{visibility:visible}
+.lhead .sort:last-child{justify-self:end}
+.strip{display:flex}
+.strip>span{width:44px;display:flex;justify-content:center;align-items:center}
+.lhead .strip>span{font-size:11px}
+.strip>.f-web{width:58px}
+#list{outline:none}
+.row{min-height:42px;padding-top:4px;padding-bottom:4px}
+.row:nth-child(even){background:var(--zebra)}
+.row[aria-selected=true]{background:var(--selbg)}
+#list:focus-within .row[aria-selected=true]{background:var(--fill);color:var(--on-accent);--mark:var(--on-accent);--faint:rgba(255,255,255,.45);--warn:var(--warn-on);--dim:var(--on-accent)}
+.row:focus{outline:none}
+.row:focus-visible{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 60%,transparent)}
+.nm{min-width:0}
+.nm b,.nm span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm b{font-weight:500}
+.nm span{font-size:12px;color:var(--dim)}
+.use{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.use small{color:var(--dim);font-size:12px;margin-left:6px}
+.use.never,.use.na{color:var(--dim)}
+
+/* presence strip marks */
+.mk{display:inline-block;width:9px;height:9px;border-radius:50%}
+.mk.on{background:var(--mark)}
+.mk.off{border:1.5px solid var(--mark)}
+.mk.unk{border:1.5px dashed var(--mark)}
+.mk.none{width:3px;height:3px;background:var(--faint)}
+.mk.dv{outline:2px solid var(--warn);outline-offset:1.5px}
+
+.empty{padding:48px 24px;text-align:center;color:var(--dim)}
+.empty p{margin:0 0 14px}
+.empty .btn{margin:0 4px}
+
+/* Mac buttons */
+.btn{font-size:13px;color:var(--ink);background:var(--btn);border:.5px solid var(--btnline);border-radius:6px;padding:3px 11px;box-shadow:0 .5px 1px rgba(0,0,0,.12)}
+.btn:active{background:var(--btnact)}
+.btn.primary{background:var(--fill);color:var(--on-accent);border-color:transparent}
+.btn.small{font-size:12px;padding:1px 8px}
+
+/* details */
+#detail{border-left:1px solid var(--line);overflow:auto;padding:18px 18px 28px;background:var(--bg)}
+#detail h2{font-size:17px;font-weight:600;margin:0 0 2px;overflow-wrap:anywhere}
+#detail .sub{margin:0;color:var(--dim)}
+#detail .none{color:var(--dim);text-align:center;margin-top:40vh;transform:translateY(-50%)}
+.cmd{margin:10px 0 0}
+.cmd code{background:var(--field);border-radius:4px;padding:2px 6px;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.desc{margin:0 0 14px;line-height:1.5;overflow-wrap:anywhere}
+#detail section{border-top:1px solid var(--line);padding:10px 0 12px}
+#detail h3{font-size:12px;font-weight:600;color:var(--dim);margin:0 0 6px}
+#detail section p{margin:0}
+.kv{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;padding:2px 0}
+.kv>.dim{white-space:nowrap}
+.kv small{display:block;font-size:11px}
+.copy{padding:6px 0}
+.copy+.copy{border-top:1px solid var(--line)}
+.copy code{display:block;overflow-wrap:anywhere;margin:2px 0 6px}
+.copy .btn{margin-right:6px}
+.warn{color:var(--warn)}
+.names{margin:12px 0 0;padding-left:18px}
+
+@media(max-width:820px){
+  .app,body.ov .app{grid-template-columns:184px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #side{grid-row:1/3}
+  #detail{grid-column:2;border-left:0;border-top:1px solid var(--line);max-height:42vh}
+  .strip>span{width:42px}
+  .lhead,.row{grid-template-columns:minmax(0,1fr) auto 56px}
+  #side .si{padding:4px 6px}
+  .use small{display:none}
+  .strip>.f-web{width:54px}
+  .lhead .strip>span{font-size:11px}
+}
+</style>
+<div class="app">
+  <nav id="side" aria-label="Navigation"></nav>
+  <main id="main">
+    <header class="bar">
+      <h1 id="title"></h1>
+      <span id="count" aria-live="polite"></span>
+      <label class="search">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 8l3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="Search" aria-label="Search a name or description" autocomplete="off" spellcheck="false">
+      </label>
+    </header>
+    <div id="body"></div>
+  </main>
+  <aside id="detail" aria-label="Selection details"></aside>
+</div>
+<script>
+// state comes before data: the app replaces the first occurrence of this marker
+const S0 = /*STATE*/null;
+const D = /*DATA*/null;
+// plural, singular, and their lowercase forms for sentences
+const TYPES = {skill: ["Skills", "Skill", "skill", "skills"], plugin: ["Plugins", "Plugin", "plugin", "plugins"],
+  commande: ["Commands", "Command", "command", "commands"], agent: ["Agents", "Agent", "agent", "agents"],
+  hook: ["Hooks", "Hook", "hook", "hooks"], mcp: ["MCP servers", "MCP server", "MCP server", "MCP servers"]};
+// short name (strip and table), full name (sidebar and details): one vocabulary per source
+const FAMS = {code: ["Code", "Claude Code"], app: ["App", "Claude app (desktop)"], web: ["claude.ai", "claude.ai"],
+  codex: ["Codex", "Codex"], shared: ["Shared", "Shared (~/.agents)"], proj: ["Project", "Projects"]};
+const $ = id => document.getElementById(id);
+// everything goes through textContent: descriptions come from third-party files
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k.includes("-") ? e.setAttribute(k, v) : e[k] = v;
+  e.append(...kids.filter(k => k != null && k !== false));
+  return e;
+}
+const day = d => new Date(d + "T12:00").toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"});
+const short = d => new Date(d + "T12:00").toLocaleDateString("en-US", {month: "short", day: "numeric"});
+const plural = (t, n) => n + " " + TYPES[t][n > 1 ? 3 : 2];
+const key = i => i.type + "\n" + i.name + "\n" + i.plugin;
+const tracked = i => "uses" in i && !i.sources.every(s => s.startsWith("Codex"));
+const command = i => tracked(i) ? "/" + (i.plugin ? i.plugin + ":" : "") + i.name : "";
+const act = (what, value) => window.webkit?.messageHandlers.act.postMessage({do: what, value});
+
+function fam(src) {
+  return src.startsWith("Project") ? "proj" : src.startsWith("Claude app") ? "app" : src.startsWith("Synced") ? "web"
+    : src.startsWith("Codex") ? "codex" : src.startsWith("Shared") ? "shared" : "code";
+}
+const project = src => src.replace(/^Project /, "").replace(/ \(private\)$/, "");
+const srcName = s => fam(s) === "proj" ? "Project " + project(s) + (s.endsWith("(private)") ? " (private)" : "") : FAMS[fam(s)][1];
+const UNKNOWN = "No local file says whether it is enabled: it is managed elsewhere, for example synced from claude.ai.";
+
+// an item's state in a source family: none, on, off, unk
+function presence(i, f) {
+  const st = (i.states || []).filter(s => fam(s.where) === f);
+  if (!st.length && !i.sources.some(s => fam(s) === f)) return "none";
+  return st.some(s => s.on === false) ? "off" : st.length && st.every(s => s.on == null) ? "unk" : "on";
+}
+const TRIAGE = {
+  unused: ["Never used", i => tracked(i) && !i.uses,
+    "Skills and commands missing from the Claude Code history" + (D.since ? " since " + day(D.since) : "") + "."],
+  differs: ["Diverging copies", i => i.differs, "The same item exists in several copies with different content."],
+  off: ["Disabled", i => (i.states || []).some(s => s.on === false), "Installed but disabled on at least one surface."],
+  unknown: ["Unknown state", i => (i.states || []).some(s => s.on == null), "No local file says whether they are enabled."],
+};
+const famsUsed = Object.keys(FAMS).filter(f => D.items.some(i => presence(i, f) !== "none"));
+const projects = [...new Set(D.items.flatMap(i => i.sources).filter(s => fam(s) === "proj").map(project))].sort();
+
+function inView(v, i) {
+  switch (v.k) {
+    case "type": return i.type === v.t;
+    case "src": return presence(i, v.f) !== "none";
+    case "proj": return i.sources.some(s => fam(s) === "proj" && project(s) === v.p);
+    case "triage": return !!TRIAGE[v.x]?.[1](i);
+    case "plugin": return i.plugin === v.p || (i.type === "plugin" && i.name === v.p);
+    case "cell": return i.type === v.t && presence(i, v.f) !== "none";
+    default: return true;
+  }
+}
+function title(v) {
+  return {overview: "Overview", all: "All items", type: TYPES[v.t]?.[0], src: FAMS[v.f]?.[1],
+    proj: "Project " + v.p, triage: TRIAGE[v.x]?.[0], plugin: "Plugin " + v.p,
+    cell: TYPES[v.t]?.[0] + " · " + FAMS[v.f]?.[1]}[v.k] || "All items";
+}
+
+let view = {k: "overview"}, sort = "name", sel = new Set(), anchor = null, focusKey = null, list = [];
+const query = () => $("q").value.trim().toLowerCase();
+const hit = (i, q) => !q || (i.name + " " + i.desc + " " + i.plugin).toLowerCase().includes(q);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// sidebar: built once, its counters follow the search
+const side = [];
+function entry(v, label) {
+  const c = el("span", {className: "c"});
+  const b = el("button", {className: "si", title: label}, el("span", {textContent: label}), c);
+  b.onclick = () => go(v);
+  side.push({v, b, c});
+  return b;
+}
+$("side").append(entry({k: "overview"}, "Overview"), entry({k: "all"}, "All items"),
+  el("h2", {textContent: "Types"}), ...Object.keys(TYPES).filter(t => D.items.some(i => i.type === t)).map(t => entry({k: "type", t}, TYPES[t][0])),
+  el("h2", {textContent: "Sources"}), ...famsUsed.filter(f => f !== "proj").map(f => entry({k: "src", f}, FAMS[f][1])),
+  ...projects.map(p => entry({k: "proj", p}, "Project " + p)),
+  el("p", {id: "scan"}, "Scanned " + D.date, el("br"), "⌘R to refresh"));
+
+function drawSide(q) {
+  for (const {v, b, c} of side) {
+    b.setAttribute("aria-current", same(v, view));
+    if (v.k === "overview") continue;
+    const n = D.items.filter(i => inView(v, i) && hit(i, q)).length;
+    c.textContent = n;
+    b.classList.toggle("zero", !n);
+  }
+}
+
+function go(v) {
+  view = v; sel = new Set(); anchor = focusKey = null;
+  draw();
+  $("body").scrollTop = 0;
+}
+
+function draw() {
+  const q = query();
+  drawSide(q);
+  const ov = view.k === "overview" && !q;
+  document.body.classList.toggle("ov", ov);
+  $("title").textContent = view.k === "overview" && q ? "Results" : title(view);
+  if (ov) {
+    list = [];
+    $("count").textContent = D.items.length + " items";
+    return overview();
+  }
+  list = D.items.filter(i => inView(view, i) && hit(i, q)).sort((x, y) =>
+    (sort === "uses" ? (y.uses || 0) - (x.uses || 0) : 0) || x.name.localeCompare(y.name, "en") || x.type.localeCompare(y.type));
+  $("count").textContent = list.length + (list.length === 1 ? " item" : " items");
+  drawList(q);
+  drawDetail();
+}
+
+function overview() {
+  const types = Object.keys(TYPES).filter(t => D.items.some(i => i.type === t));
+  const cell = (n, v, label) => n ? el("button", {className: "lnk", textContent: n, onclick: () => go(v), "aria-label": n + " " + label})
+    : el("span", {className: "dim", textContent: "–", "aria-label": "none"});
+  const table = el("table", {className: "matrix"},
+    el("thead", {}, el("tr", {}, el("th", {scope: "col", textContent: "Type"}),
+      ...famsUsed.map(f => el("th", {scope: "col"}, el("button", {className: "lnk", textContent: FAMS[f][0], title: FAMS[f][1], onclick: () => go({k: "src", f})}))),
+      el("th", {scope: "col", textContent: "Total"}))),
+    el("tbody", {}, ...types.map(t => el("tr", {},
+      el("th", {scope: "row"}, el("button", {className: "lnk", textContent: TYPES[t][0], onclick: () => go({k: "type", t})})),
+      ...famsUsed.map(f => el("td", {}, cell(D.items.filter(i => i.type === t && presence(i, f) !== "none").length, {k: "cell", t, f}, TYPES[t][0] + " in " + FAMS[f][1]))),
+      el("td", {}, cell(D.items.filter(i => i.type === t).length, {k: "type", t}, TYPES[t][0]))))));
+  const tri = el("ul", {className: "tri"}, ...Object.entries(TRIAGE).map(([x, [label, test, why]]) => {
+    const n = D.items.filter(test).length;
+    return el("li", {}, el("button", {className: "tr", disabled: !n, onclick: () => go({k: "triage", x})},
+      el("b", {textContent: label}), el("small", {textContent: why}), el("span", {className: "n", textContent: n})));
+  }));
+  $("body").replaceChildren(el("div", {className: "ov-wrap"},
+    el("h2", {textContent: "By type and source"}), el("div", {className: "wide"}, table),
+    el("h2", {textContent: "To review"}), tri,
+    el("p", {className: "note", textContent: "An item present in several sources counts in each one, so a row can exceed its total."})));
+}
+
+const chevron = () => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("width", 8); s.setAttribute("height", 8); s.setAttribute("viewBox", "0 0 8 8"); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<path d="M1 2.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.3"/>'; return s; };
+function sortButton(by, label) {
+  const b = el("button", {className: "sort", "aria-pressed": sort === by, title: by === "uses" ? "Sort by uses" : "Sort by name"}, label, chevron());
+  b.onclick = () => { sort = by; draw(); };
+  return b;
+}
+const STATE_WORD = {on: "present", off: "disabled", unk: "unknown state"};
+function strip(i) {
+  const parts = [];
+  const s = el("div", {className: "strip"}, ...famsUsed.map(f => {
+    const p = presence(i, f), dv = i.differs && p !== "none";
+    if (p !== "none") parts.push(FAMS[f][1] + " " + STATE_WORD[p] + (dv ? ", diverging copy" : ""));
+    return el("span", {className: "f-" + f}, el("i", {className: "mk " + p + (dv ? " dv" : "")}));
+  }));
+  s.setAttribute("aria-label", parts.join(" ; "));
+  return s;
+}
+function usage(i) {
+  if (!tracked(i)) return el("div", {className: "use na", textContent: "–", title: "Usage not tracked for this type or source"});
+  if (!i.uses) return el("div", {className: "use never", textContent: "Never"});
+  return el("div", {className: "use", title: i.uses + (i.uses === 1 ? " use" : " uses") + ", last on " + day(i.last)}, i.uses + "×", el("small", {textContent: short(i.last)}));
+}
+function sub(i) {
+  return [view.k !== "type" && view.k !== "cell" && TYPES[i.type][1], view.k !== "plugin" && i.plugin, i.desc].filter(Boolean).join(" · ");
+}
+
+function drawList(q) {
+  if (!list.length) {
+    const p = el("p", {textContent: q ? "No results for “" + $("q").value.trim() + "” in " + title(view) + "." : "Nothing here yet."});
+    const box = el("div", {className: "empty"}, p);
+    if (q && view.k !== "all" && view.k !== "overview") {
+      const n = D.items.filter(i => hit(i, q)).length;
+      if (n) box.append(el("button", {className: "btn", textContent: "Search everywhere (" + n + ")", onclick: () => go({k: "all"})}));
+    }
+    if (q) box.append(el("button", {className: "btn", textContent: "Clear search", onclick: () => { $("q").value = ""; draw(); $("q").focus(); }}));
+    return $("body").replaceChildren(box);
+  }
+  const head = el("div", {className: "lhead"}, sortButton("name", "Name"),
+    el("div", {className: "strip", "aria-hidden": "true"}, ...famsUsed.map(f => el("span", {className: "f-" + f, textContent: FAMS[f][0], title: FAMS[f][1]}))),
+    sortButton("uses", "Usage"));
+  const box = el("div", {id: "list", role: "listbox", "aria-label": title(view), "aria-multiselectable": "true"});
+  for (const i of list) {
+    const r = el("div", {className: "row", role: "option", tabIndex: -1},
+      el("div", {className: "nm"}, el("b", {textContent: i.name}), el("span", {textContent: sub(i)})), strip(i), usage(i));
+    r.onclick = e => pick(i, e);
+    box.append(r);
+  }
+  box.onkeydown = listKey;
+  $("body").replaceChildren(head, box);
+  marks(false);
+}
+
+// updates the selection without rebuilding the list
+function marks(focus) {
+  const rows = $("list")?.children || [];
+  const f = Math.max(0, list.findIndex(i => key(i) === focusKey));
+  list.forEach((i, n) => {
+    rows[n].setAttribute("aria-selected", sel.has(key(i)));
+    rows[n].tabIndex = n === f ? 0 : -1;
+  });
+  if (focus && rows[f]) { rows[f].focus(); rows[f].scrollIntoView({block: "nearest"}); }
+}
+function pick(i, e) {
+  const k = key(i), a = list.findIndex(x => key(x) === anchor), b = list.indexOf(i);
+  if (e.shiftKey && a >= 0) {
+    if (!e.metaKey) sel = new Set();
+    for (const x of list.slice(Math.min(a, b), Math.max(a, b) + 1)) sel.add(key(x));
+  } else if (e.metaKey) {
+    sel.has(k) ? sel.delete(k) : sel.add(k);
+    anchor = k;
+  } else {
+    sel = new Set([k]);
+    anchor = k;
+  }
+  focusKey = k;
+  marks(true);
+  drawDetail();
+}
+function listKey(e) {
+  const at = list.findIndex(i => key(i) === focusKey);
+  let n;
+  if (e.key === "ArrowDown") n = Math.min(list.length - 1, at + 1);
+  else if (e.key === "ArrowUp") n = Math.max(0, at - 1);
+  else if (e.key === "Home") n = 0;
+  else if (e.key === "End") n = list.length - 1;
+  else if (e.key === "a" && e.metaKey) { e.preventDefault(); sel = new Set(list.map(key)); marks(false); return drawDetail(); }
+  else return;
+  e.preventDefault();
+  pick(list[n], {shiftKey: e.shiftKey});
+}
+
+function button(label, run, cls = "", title = "") {
+  const b = el("button", {className: "btn " + cls, textContent: label, title});
+  b.onclick = () => run(b);
+  return b;
+}
+function copy(b, text) {
+  act("copy", text);
+  if (!window.webkit) return;
+  const label = b.textContent;
+  b.textContent = "Copied";
+  setTimeout(() => b.textContent = label, 1500);
+}
+const section = (h, ...kids) => el("section", {}, el("h3", {textContent: h}), ...kids);
+const mark = p => el("i", {className: "mk " + p});
+
+function single(i) {
+  const cmd = command(i), main = i.copies.find(c => c.file) || i.copies[0];
+  const out = [el("h2", {textContent: i.name}),
+    el("p", {className: "sub", textContent: [TYPES[i.type][1], i.plugin && "plugin " + i.plugin].filter(Boolean).join(" · ")})];
+  if (cmd) out.push(el("p", {className: "cmd"}, el("code", {textContent: cmd})));
+  out.push(el("div", {className: "acts"},
+    cmd && button("Copy", b => copy(b, cmd), "primary", "Copy the command " + cmd),
+    main?.file && button("Open", () => act("open", main.path), "", "Open in the text editor"),
+    main && button("Show in Finder", () => act("reveal", main.path))));
+  out.push(el("p", {className: "desc", textContent: i.desc || "No description."}));
+
+  const names = [...new Set([...i.sources, ...(i.states || []).map(s => s.where)].map(srcName))];
+  out.push(section("Presence", ...names.map(n => {
+    const st = (i.states || []).filter(s => srcName(s.where) === n);
+    const p = st.some(s => s.on === false) ? "off" : st.length && st.every(s => s.on == null) ? "unk" : "on";
+    const word = !st.length ? "Present" : {on: "Enabled", off: "Disabled", unk: "Unknown state"}[p];
+    const v = [...new Set(st.map(s => s.version).filter(Boolean))].map(x => "v" + x.slice(0, 12)).join(", ");
+    return el("div", {className: "kv", title: p === "unk" ? UNKNOWN : ""}, mark(p),
+      el("span", {}, n, v && el("small", {className: "dim", textContent: v})), el("span", {className: "dim", textContent: word}));
+  })));
+
+  if (tracked(i)) out.push(section("Usage", el("p", {textContent: i.uses
+    ? i.uses + (i.uses === 1 ? " use" : " uses") + ", last on " + day(i.last)
+    : "Never used in Claude Code" + (D.since ? " since " + day(D.since) : "") + "."})));
+
+  if (i.type === "plugin") {
+    const inside = D.items.filter(x => x.plugin === i.name);
+    if (inside.length) out.push(section("Contents",
+      el("p", {textContent: Object.keys(TYPES).map(t => [t, inside.filter(x => x.type === t).length]).filter(x => x[1]).map(([t, n]) => plural(t, n)).join(", ")}),
+      el("div", {className: "acts"}, button("Show contents", () => go({k: "plugin", p: i.name})))));
+  } else if (i.plugin) {
+    out.push(section("Plugin", el("button", {className: "lnk", textContent: i.plugin, onclick: () => go({k: "plugin", p: i.plugin})})));
+  }
+
+  const many = i.copies.length > 1;
+  out.push(section(many ? "Files (" + i.copies.length + ")" : "File",
+    i.differs && el("p", {className: "warn", textContent: "These copies do not have the same content."}),
+    ...i.copies.map(c => el("div", {className: "copy"},
+      many && el("div", {className: "dim", textContent: srcName(c.source)}),
+      el("code", {textContent: c.path}),
+      i.differs && c.desc !== i.desc && el("p", {className: "dim", textContent: "Description of this copy: " + c.desc}),
+      many && c.file && button("Open", () => act("open", c.path), "small"),
+      many && button("Show", () => act("reveal", c.path), "small")))));
+  return out;
+}
+
+function drawDetail() {
+  const items = list.filter(i => sel.has(key(i)));
+  const d = $("detail");
+  if (!items.length) return d.replaceChildren(el("p", {className: "none", textContent: "No item selected"}));
+  if (items.length === 1) return d.replaceChildren(...single(items[0]));
+  const by = Object.keys(TYPES).map(t => [t, items.filter(i => i.type === t).length]).filter(x => x[1]);
+  d.replaceChildren(el("h2", {textContent: items.length + " items selected"}),
+    el("p", {className: "sub", textContent: by.map(([t, n]) => plural(t, n)).join(", ")}),
+    el("div", {className: "acts"}, button("Copy names", b => copy(b, items.map(i => i.name).join("\n")))),
+    el("ul", {className: "names"}, ...items.slice(0, 12).map(i => el("li", {textContent: i.name})),
+      items.length > 12 && el("li", {className: "dim", textContent: "and " + (items.length - 12) + " more"})));
+}
+
+// search and shortcuts
+$("q").oninput = draw;
+$("q").onkeydown = e => {
+  if (e.key === "Escape" && $("q").value) { e.preventDefault(); $("q").value = ""; draw(); }
+  else if (e.key === "Escape") $("q").blur();
+  else if (e.key === "Enter" && list.length) pick(list[0], {});
+  else if (e.key === "ArrowDown" && list.length) { e.preventDefault(); pick(list[0], {}); }
+};
+addEventListener("keydown", e => {
+  const typing = e.target.closest?.("input");
+  if ((e.key === "/" && !typing) || (e.key === "f" && e.metaKey)) { e.preventDefault(); focusSearch(); }
+});
+// called by the app: ⌘F, then ⌘R before and after the new scan
+window.focusSearch = () => { $("q").focus(); $("q").select(); };
+window.busy = () => { document.body.classList.add("busy"); $("scan").textContent = "Refreshing…"; };
+const focusAt = () => document.activeElement === $("q") ? "q" : $("list")?.contains(document.activeElement) ? "list" : "";
+window.snapshot = () => JSON.stringify({view, q: $("q").value, sort, sel: [...sel], focusKey, focus: focusAt(), top: $("body").scrollTop}).replace(/</g, "\\u003c");
+
+if (S0 && typeof S0 === "object") {
+  if (S0.view?.k) view = S0.view;
+  $("q").value = S0.q || "";
+  if (S0.sort === "uses") sort = "uses";
+  sel = new Set(S0.sel || []);
+  focusKey = anchor = S0.focusKey || null;
+}
+draw();
+if (S0?.top) $("body").scrollTop = S0.top;
+if (S0?.focus === "list") marks(true);
+else if (S0?.focus === "q") $("q").focus();
+</script>
+</html>

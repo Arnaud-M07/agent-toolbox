@@ -1,0 +1,7 @@
+*.app/
+.DS_Store
+__pycache__/
+.impeccable/
+dist/
+DESIGN.md
+PRODUCT.md
